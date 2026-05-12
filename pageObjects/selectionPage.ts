@@ -16,6 +16,56 @@ export class SelectionPage extends BasePage {
         this.availableCities = ['Bogota', 'Barranquilla', 'Medellin', 'Cali', 'Cartagena'];
 
     }
+    // selectionPage.ts
+
+async selectRandomPassengers(): Promise<void> {
+    const adultosTarget = Math.floor(Math.random() * 9) + 1;
+    await this.setPassengerCount('Adultos', adultosTarget);
+    const jovenesTarget = Math.floor(Math.random() * 6);
+    await this.setPassengerCount('Jóvenes', jovenesTarget);
+    const ninosTarget = Math.floor(Math.random() * 6);
+    await this.setPassengerCount('Niños', ninosTarget);
+    const bebesTarget = Math.floor(Math.random() * 4);
+    await this.setPassengerCount('Bebés', bebesTarget);
+    await this.page.getByText('Confirmar').click();
+}
+
+private async setPassengerCount(category: string, target: number): Promise<void> {
+    const container = this.page.locator(`div:has-text("${category}")`);
+    const numberSpan = container.locator('.ui-num-ud_number');
+    let current = parseInt(await numberSpan.textContent() || '0', 10);
+    
+    const plusButton = container.locator('.ui-num-ud_button.plus');
+    const minusButton = container.locator('.ui-num-ud_button.minus');
+    
+    while (current < target) {
+        await plusButton.click();
+        await this.page.waitForTimeout(200);
+        current++;
+    }
+    
+    while (current > target) {
+        await minusButton.click();
+        await this.page.waitForTimeout(200);
+        current--;
+    }
+}
+    async selectCurrentVisibleDate(): Promise<string> {
+    await this.page.waitForSelector('[role="gridcell"]:not(.hidden)', { timeout: 10000 });
+    const gridCells = await this.page.locator('[role="gridcell"]:not(.hidden):not(.disabled)').all();
+    const availableDates: { element: Locator; date: string }[] = [];
+    for (const cell of gridCells) {
+        const ariaLabel = await cell.getAttribute('aria-label');
+        if (ariaLabel && ariaLabel.match(/\d{1,2}-\d{1,2}-\d{4}/)) {
+            availableDates.push({ element: cell, date: ariaLabel });
+        }
+    }
+    if (availableDates.length === 0) throw new Error('No hay fechas disponibles');
+    const randomIndex = Math.floor(Math.random() * availableDates.length);
+    const selected = availableDates[randomIndex];
+    await selected.element.click();
+    return selected.date;
+}
     async selectFlight(): Promise<void> {
     await this.aceptCookiesButton.click();
     const randomOrigin = this.availableCities[Math.floor(Math.random() * this.availableCities.length)];
@@ -29,25 +79,15 @@ export class SelectionPage extends BasePage {
     }
     const randomIndex = Math.floor(Math.random() * options.length);
     await options[randomIndex].click();
-    await this.page.waitForSelector('[role="gridcell"]:not(.hidden)', { timeout: 10000 });
-    const gridCells = await this.page.locator('[role="gridcell"]:not(.hidden):not(.disabled)').all();
-    const availableDates: { element: Locator; date: string; day: string }[] = [];
-    for (const cell of gridCells) {
-        const arialabel = await cell.getAttribute('aria-label');
-        if (arialabel && arialabel.match(/\d{1,2}-\d{1,2}-\d{4}/)) {
-            const isDisabled = await cell.getAttribute('aria-disabled');
-            if (isDisabled !== 'true') {
-                const dayText = await cell.textContent();
-                availableDates.push({
-                    element: cell,
-                    date: arialabel,
-                    day: dayText?.trim() || ''
-                });
-            }}}
-    if (availableDates.length === 0) {
-        throw new Error('No hay fechas disponibles en el calendario');
+    const fechaIda = await this.selectCurrentVisibleDate();
+    let fechaVuelta = await this.selectCurrentVisibleDate();
+    const parseDate = (dateStr: string): Date => {
+        const [day, month, year] = dateStr.split('-');
+        return new Date(`${year}-${month}-${day}`);
+    };
+    let attempts = 0;
+    while (parseDate(fechaVuelta) <= parseDate(fechaIda) && attempts < 5) {
+        fechaVuelta = await this.selectCurrentVisibleDate();
+        attempts++;
     }
-    const randomDateIndex = Math.floor(Math.random() * availableDates.length);
-    const selected = availableDates[randomDateIndex];
-    await selected.element.click();
 }}

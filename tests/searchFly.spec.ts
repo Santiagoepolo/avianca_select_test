@@ -8,5 +8,6 @@ test.describe('Search Fly', () => {
         const selectionPage = new SelectionPage(page);
         await basePage.visit();
         await selectionPage.selectFlight();
+        await selectionPage.selectRandomPassengers();
 });
 });
