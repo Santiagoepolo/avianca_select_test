@@ -7,6 +7,8 @@ export class SelectionPage extends BasePage {
     private readonly destinoTextBox: Locator;
     private readonly aceptCookiesButton: Locator;
     private readonly availableCities: string[];
+    private readonly confirmButton: Locator;
+    private readonly searchButton: Locator;
     constructor(page: Page) {
         super(page);
         this.origenButton = page.getByRole('button', { name: 'Bogotá (BOG)' });
@@ -14,9 +16,9 @@ export class SelectionPage extends BasePage {
         this.destinoTextBox = page.getByRole('combobox', { name: 'El foco se moverá al siguiente campo al seleccionar una opción' });
         this.aceptCookiesButton = page.getByRole('button', { name: 'Aceptar' });
         this.availableCities = ['Bogota', 'Barranquilla', 'Medellin', 'Cali', 'Cartagena'];
-
+        this.confirmButton = page.getByRole('button', { name: 'Confirmar' });
+        this.searchButton = page.getByRole('button', { name: 'Buscar' });
     }
-    // selectionPage.ts
 
 async selectRandomPassengers(): Promise<void> {
     const adultosTarget = Math.floor(Math.random() * 9) + 1;
@@ -27,28 +29,30 @@ async selectRandomPassengers(): Promise<void> {
     await this.setPassengerCount('Niños', ninosTarget);
     const bebesTarget = Math.floor(Math.random() * 4);
     await this.setPassengerCount('Bebés', bebesTarget);
-    await this.page.getByText('Confirmar').click();
+    await this.confirmButton.click();
 }
 
 private async setPassengerCount(category: string, target: number): Promise<void> {
-    const container = this.page.locator(`div:has-text("${category}")`);
-    const numberSpan = container.locator('.ui-num-ud_number');
-    let current = parseInt(await numberSpan.textContent() || '0', 10);
-    
+    // Encontrar el li que contiene la categoría por el texto
+    const container = this.page.locator(`li:has-text("${category}")`);
+    // El valor está en un input readonly dentro de .ui-num-ud_input
+    const numberInput = container.locator('.ui-num-ud_input input');
+    let current = parseInt(await numberInput.inputValue() || '0', 10);
+
     const plusButton = container.locator('.ui-num-ud_button.plus');
     const minusButton = container.locator('.ui-num-ud_button.minus');
-    
     while (current < target) {
         await plusButton.click();
         await this.page.waitForTimeout(200);
         current++;
     }
-    
+
     while (current > target) {
         await minusButton.click();
         await this.page.waitForTimeout(200);
         current--;
     }
+
 }
     async selectCurrentVisibleDate(): Promise<string> {
     await this.page.waitForSelector('[role="gridcell"]:not(.hidden)', { timeout: 10000 });
@@ -90,4 +94,7 @@ private async setPassengerCount(category: string, target: number): Promise<void>
         fechaVuelta = await this.selectCurrentVisibleDate();
         attempts++;
     }
+}
+async clickSearchButton(): Promise<void> {
+    await this.searchButton.click();
 }}

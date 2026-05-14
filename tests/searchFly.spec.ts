@@ -9,5 +9,6 @@ test.describe('Search Fly', () => {
         await basePage.visit();
         await selectionPage.selectFlight();
         await selectionPage.selectRandomPassengers();
+        await selectionPage.clickSearchButton();
 });
 });
